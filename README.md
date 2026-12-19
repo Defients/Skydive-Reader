@@ -1,5 +1,16 @@
 # 🎙️ Skydive Reader
 
+> [!TIP]
+> **xQc — a lil' tip from the designer, Ðeffy**
+>
+> bruv, have your regular ChatGPT create **CUSTOM INSTRUCTIONS** specifically for each game you wanna play with Skydive. Tell it how you play, what you want help with, and when Skydive should actually chime in. Paste them into **Skydive Settings → Custom Instructions**.
+>
+> Switching games or making a major task swap? Hit **Clear task memory** in Skydive Settings to give it a fresh start without carrying over context you no longer need.
+>
+> Seriously, give it a shot. Happy to help you cook further(!) xQcL
+>
+> — **Ðeffy**
+
 **ChatGPT writes. This thing talks. You keep cooking.**
 
 Tired of stopping what you're doing to read a novel every time Skydive replies?
