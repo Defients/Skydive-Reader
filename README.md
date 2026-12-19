@@ -1,5 +1,7 @@
 # Skydive Reader  /  xQc Edition
 
+![Skydive Reader in action](docs/live-reader.webp)
+
 > [!TIP]
 > **xQc — a lil' tip from the designer, Ðeffy**
 >
