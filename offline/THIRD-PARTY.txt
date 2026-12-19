@@ -1,0 +1,11 @@
+Kokoro offline pack
+Kokoro-82M model (Apache-2.0), ONNX export from thewh1teagle/kokoro-onnx.
+https://github.com/thewh1teagle/kokoro-onnx/releases/tag/model-files-v1.1
+https://huggingface.co/hexgrad/Kokoro-82M
+Model SHA256: AE315A79B623F244700E4AFB9246C46A26066782E049BA174BF3BA433970EE9C
+Voices SHA256: BCA610B8308E8D99F32E6FE4197E7EC01679264EFED0CAC9140FE9C29F1FBF7D
+Python 3.12.10 embeddable package from python.org. Python license included.
+Kokoro-ONNX 0.4.7 (MIT), patched one line to supply float32 speed for this
+specific model export, rather than int32. Package licenses are in dist-info.
+All other Python packages retain their distributed metadata and licenses.
+CPU provider, no GPU dependencies. Speech requests run entirely locally.
