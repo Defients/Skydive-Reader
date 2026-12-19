@@ -1,92 +1,72 @@
-SKYDIVE READER // INTEN EDITION
-ChatGPT writes. This thing talks. You keep cooking.
+SKYDIVE READER  /  xQc EDITION
+Windows 11 x64  |  Independent fan project by Deffy
 
-WINDOWS 11 x64 | PORTABLE | NO API KEY | 72 NEURAL VOICE CHOICES
+Chat, can you hear me?
+----------------------
+1. Extract the whole portable ZIP. Open Reader.exe.
+2. In Follow replies, choose the display where Skydive appears.
+3. Click Sample color and pick the purple background of a reply.
+   No box yet? Click Use standard purple instead.
+4. Click Start reading. Edge sends spoken text to Microsoft.
+5. Click Copy setup, then paste it into Skydive and send it.
+   Next time, the reader remembers the color. Start reading will glow.
 
-QUICK START (THE ONLY PART YOU NEED)
-1. Extract the ENTIRE portable ZIP.
-2. Run Reader.exe. No install. No admin. Starts idle.
-3. Voice studio: pick a voice and audio output, hit Test voice.
-4. Reader > Select area: drag a box around Skydive's reply text.
-5. Start reading. Ask Skydive something.
+Look for a purple box that says "JUICE: Chat, can you hear me?"
+The reader should say the question once, without the tag.
+Leave the reader running. New tagged replies can move on that display.
 
-That's it. Go back to whatever you were doing.
-Use Silent preview first if you're unsure what the reader is seeing.
-It reads new text by default. To hear existing text, enable
-"Read text already visible when starting" in Profiles & control.
+Ctrl + Alt + F9   STOP ALL
+Ctrl + Alt + F8   Start / pause / resume
+Ctrl + Alt + F10  Skip the current phrase
+Ctrl + Alt + F11  Repeat the last phrase
 
-EMERGENCY SHUT-UP BUTTON
-Ctrl+Alt+F8   Toggle reading / pause
-Ctrl+Alt+F9   STOP
-Ctrl+Alt+F10  Skip phrase
-Ctrl+Alt+F11  Repeat last phrase
-If another program owns a key, use the reader's buttons.
+BEFORE GOING LIVE
+Try Test voice to check your audio output. Starting a voice test stops
+capture. Silent preview shows text without speaking or sending it to Edge.
+Check that two different replies in different places are each read once.
+If the window is in the way, minimize the reader to the system tray.
 
-PICK YOUR YAPPER
-- Kokoro: 28 local neural voices (try af_heart or am_michael). No internet.
-  First model load takes a few seconds; later phrases use a warm worker.
-  Refresh the voice list if needed. Keep the entire offline folder.
-- Edge: 44 English neural voice choices (try Brian or Ava). Internet required.
-  Python and FFmpeg are bundled in the full portable package. Uses unofficial
-  edge-tts 7.4.2; Microsoft's speech service can change. Only spoken text goes
-  to the service. Silent preview remains local.
-- Windows: local voices installed on your PC.
-All three engines support speed and volume. Edge also supports pitch.
-Stop interrupts synthesis/playback; a canceled Kokoro worker warms up again.
+NO SPEECH?
+- Check the selected display. The purple box must be visible on it.
+- Ask Skydive to use one opaque purple (#5712AF) box, with white text
+  starting with JUICE: and at least five seconds on screen.
+- Wrong shade? Click Sample color, then click inside the purple background
+  away from letters. Restart reading. Use standard purple restores the original.
+- If two tagged boxes are visible, clear the old one. If the overlay style
+  keeps changing, ask Skydive to use one fixed spot. Choose Manual area,
+  Select area, then Silent preview to check the crop.
+- Already on screen when you hit Start? New text is read by default. Enable
+  Read text already visible when starting under Profiles & control to change it.
+- If a shortcut conflicts, use the buttons or check Profiles & control.
 
-STREAMER MODE
-- OBS/Discord: select an installed VB-CABLE or VoiceMeeter playback endpoint
-  in Voice studio. Select its matching recording endpoint in OBS or Discord
-  (e.g., CABLE-D Output for CABLE-D Input). OBS can also capture app audio.
-- Captions: enable caption output in Profiles & control, then add an OBS Text
-  (GDI+) source using Read from file and select obs-caption.txt once created.
-  Captions reflect the current spoken phrase and clear on normal stop.
-- Stream Deck: add System > Open actions targeting the .cmd files in StreamDeck.
-  Reader.exe must already be running. Commands use a short-lived local file
-  with a per-session token. No network use or text transmission.
-- Tray: Show, Start/Pause, Stop, Skip, Exit.
+PICK A VOICE
+Edge Steffan starts at +34% speed and +5 Hz.
+For offline speech, choose Kokoro af_heart. First use can take a few seconds.
+Try am_michael for another local voice. Windows voices are local too.
+Edge voices require internet and send spoken text to Microsoft, including
+audition text. Only Edge supports pitch. Keep the whole folder together.
 
-THE EXTRAS
-Custom pronunciation, URL/Markdown cleanup, named profiles, adjustable
-OCR interval and stability, window following, fixed-region capture,
-occlusion guard, always-on-top, and a copyable/clearable spoken transcript.
+ON STREAM
+- Route Voice studio > Audio output to an installed virtual cable and
+  capture its matching recording endpoint in OBS. Or capture app audio.
+- Captions: Enable Write current spoken caption to OBS text file under
+  Profiles & control. Add OBS Text (GDI+) > Read from file > obs-caption.txt.
+- Stream Deck: System > Open one of the StreamDeck .cmd shortcuts while
+  Reader.exe is running. Start, pause, skip, repeat, stop and toggle work.
+- Save profiles for different displays, voices, pronunciations and outputs.
 
-SOMETHING NOT WORKING?
-- Use Silent preview and reselect just the reply text. Keep it visible.
-- With an empty region, wait a moment before asking a new question.
-- Pick window is an alternative to Select area. Use fixed-region mode
-  if window tracking is unreliable.
-- Kokoro missing? Check the full offline folder (model and voice files),
-  then Refresh in Voice studio.
-- Edge failing? Check internet and bundled runtime/FFmpeg. Try Kokoro or Windows.
-- Check Profiles & control for hotkey registration status.
+PRIVACY
+Follow replies checks visible pixels on the selected display in memory.
+Only matching color regions go through Windows OCR. A color and tag can
+be imitated by another app. Manual area can read ANY text in the crop.
+Stop before bringing up private material. OCR may miss or misread text.
+The reader never sends messages to chat. Copy setup replaces your clipboard.
+Settings and profiles stay beside the app. Session text stays in memory
+unless copied or written to captions. Normal stop clears captions. A crash
+can leave caption text or temporary speech files. No screenshots are saved
+during normal capture.
 
-PRIVACY / HOW IT WORKS
-The reader uses OCR on visible screen pixels. It does not access private
-Skydive internals, send messages to chat or modify OBS/Windows defaults.
-Window tracking follows position/size, checks sampled points for occlusion,
-and rebinds only an exact unambiguous title/process/class match. It cannot
-guarantee detection of all overlays. OCR may misread, duplicate or miss
-fragments, especially when scrolling or moving quickly.
-Stop before exposing private text.
-Kokoro and Windows speak locally. Edge sends spoken text to its online service.
-Settings.xml and profiles store settings locally, including capture coordinates,
-window identity, voice, routing, timings and pronunciation rules.
-No reply text is saved by default. The spoken transcript is in memory.
-Optional captions persist locally until normal stop. Temporary audio files
-are removed after synthesis. Abrupt termination may leave temporary audio
-or caption text behind.
-
-DEVELOPER STUFF
-Reader.exe --self-test: OCR, window geometry, deduplication, progressive
-sentences, pronunciation, profiles, native PCM playback, local commands
-and silent audio playback (where endpoints are available).
-Reader.exe --edge-test: real Aria synthesis and WAV conversion.
-Reader.exe --kokoro-test: af_heart and am_michael synthesis, warm worker.
-Tests use fixed sample text and write local results. No live Skydive
-capture test is implied. Build.ps1 requires Windows SDK and the .NET
-Framework compiler. Package.ps1 builds the portable archive.
-
-GitHub: https://github.com/Defients/Skydive-Reader
-Built by Deffy. Less reading. More cooking. PYAH!
+Windows English OCR is required. If the app is unsigned, verify its source
+before running it. Project and support:
+https://github.com/Defients/Skydive-Reader
 

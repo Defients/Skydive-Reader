@@ -12,9 +12,18 @@ using System.Text;
 using System.Xml.Serialization;
 
 public class Profile{
- public string Name="Default",Voice="",Device="Default Windows output",Pronunciations="Klýz=Kleez\r\nKlÿz=Kleez\r\nFexyl=Fex ill\r\nMYTHÆON=Mith ay on\r\nMYTHAEON=Mith ay on\r\nPYAH=Pyah";
+ public string Name="Default",Voice="Edge | en-US-SteffanNeural",Device="Default Windows output",Pronunciations="xQc=Eks cue see\r\nxQcL=Eks cue see love\r\nGG=Gee gee\r\nOBS=Oh bee ess";
+ public bool MovingReplies;
+ public string Display="";
+ public int ReplyColor=Follow.Purple;
+ public bool ColorConfirmed;
+ public bool HasColor(){
+  int r=(ReplyColor>>16)&255,g=(ReplyColor>>8)&255,b=ReplyColor&255;
+  return (ColorConfirmed||ReplyColor!=Follow.Purple)&&ReplyColor>=0&&ReplyColor<=0xffffff&&ValidColor(r,g,b);
+ }
+ public static bool ValidColor(int r,int g,int b){return b>r+10&&r>g+10&&g<125;}
  public uint DeviceId=uint.MaxValue;
- public int Speed=0,Pitch=0,Volume=100,Settle=800,Interval=300;
+ public int Speed=34,Pitch=5,Volume=85,Settle=650,Interval=300;
  public bool IncludeVisible=false,Cleanup=true,Captions=false,Tray=true,TopMost=false,Guard=true;
  public TargetRegion Target=new TargetRegion();
  public static Profile Load(string file){using(var s=File.OpenRead(file))return (Profile)new XmlSerializer(typeof(Profile)).Deserialize(s);}
@@ -33,10 +42,11 @@ static class SpeechText{
 }
 class ReplyTracker{
  string candidate="",committed="";
+ bool follow;
  DateTime changed;
  int blank;
  bool baseline;
- public void Reset(bool includeVisible){candidate=committed="";changed=DateTime.UtcNow;blank=0;baseline=!includeVisible;}
+ public void Reset(bool includeVisible,bool tagged=false){follow=tagged;candidate=committed="";changed=DateTime.UtcNow;blank=0;baseline=!includeVisible;}
  public void Suspend(){candidate="";blank=0;baseline=true;changed=DateTime.UtcNow;}
  static string Key(string s){return Regex.Replace(s.ToLowerInvariant(),@"[^\p{L}\p{N}]","");}
  static bool Eq(string a,string b){return Key(a)==Key(b);}
@@ -59,7 +69,11 @@ class ReplyTracker{
  }
  public string Feed(string text,DateTime now,int settle){
   text=SpeechText.Normalize(text);
-  if(text.Length==0){if(++blank>=5){committed="";candidate="";baseline=false;}return "";}
+  if(text.Length==0){
+   // A moving overlay can disappear between frames. Keep its spoken prefix,
+   // but do not skip the first reply that arrives after an empty baseline.
+   if(follow){baseline=false;candidate="";changed=now;return "";}
+   if(++blank>=5){committed="";candidate="";baseline=false;}return "";}
   blank=0;
   if(baseline){committed=text;candidate=text;changed=now;baseline=false;return "";}
   if(candidate!=text){
@@ -148,7 +162,7 @@ class SpeechEngine:IDisposable{
  }
  public static byte[] Generate(string text,Profile p,CancellationToken token){
   if(p.Voice.StartsWith("Edge | ")||p.Voice.StartsWith("Kokoro | ")){
-   string root=Path.Combine(Path.GetTempPath(),"Klyz-"+Guid.NewGuid().ToString("N"));string mp3=root+".mp3",wav=root+".wav";
+   string root=Path.Combine(Path.GetTempPath(),"SkydiveReader-"+Guid.NewGuid().ToString("N"));string mp3=root+".mp3",wav=root+".wav";
    try{
     if(p.Voice.StartsWith("Edge | ")){
      string bundled=Path.Combine(Root,"offline","python.exe"),python=File.Exists(bundled)?bundled:File.Exists(@"C:\Python315\python.exe")?@"C:\Python315\python.exe":"python.exe";

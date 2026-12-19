@@ -17,8 +17,8 @@ using Windows.Media.Ocr;
 using Windows.Graphics.Imaging;
 using Windows.Media.SpeechSynthesis;
 
-class Reader : Form{
- static readonly Color BG=Color.FromArgb(10,14,23),CARD=Color.FromArgb(19,26,40),FIELD=Color.FromArgb(26,35,52),TEXT=Color.FromArgb(234,241,249),SUB=Color.FromArgb(162,178,198),MINT=Color.FromArgb(76,237,209),PURPLE=Color.FromArgb(176,152,255),RED=Color.FromArgb(255,118,141);
+partial class Reader : Form{
+ static readonly Color BG=Color.FromArgb(13,15,19),CARD=Color.FromArgb(23,27,33),FIELD=Color.FromArgb(34,40,48),TEXT=Color.FromArgb(234,241,249),SUB=Color.FromArgb(162,178,198),MINT=Color.FromArgb(180,251,77),PURPLE=Color.FromArgb(176,152,255),RED=Color.FromArgb(255,118,141);
  static readonly string Root=AppDomain.CurrentDomain.BaseDirectory,ProfileDir=Path.Combine(Root,"profiles"),Config=Path.Combine(Root,"settings.xml"),CaptionFile=Path.Combine(Root,"obs-caption.txt");
  Profile p=new Profile();
  SpeechEngine speech=new SpeechEngine();
@@ -34,22 +34,26 @@ class Reader : Form{
  ComboBox voices,devices,profiles;
  NumericUpDown speed,pitch,volume,settle,interval;
  CheckBox follow,include,guard,cleanup,captions,tray,top;
- Button start,previewBtn,stop,pause,skip,repeat;
+ StepButton start;
+ Button previewBtn,stop,pause,skip,repeat;
  Panel content,readerPanel,voicePanel,settingsPanel,pronouncePanel; readonly Dictionary<Panel,Button> tabs=new Dictionary<Panel,Button>();
  NotifyIcon notify;
  CommandServer commands;
  List<int> registered=new List<int>();
  bool testMode;
  public Reader(bool test=false){
-  testMode=test;Text="Klýz // Skydive Reader • INTEN";BackColor=BG;ForeColor=TEXT;Font=new Font("Segoe UI",10);ClientSize=new Size(1000,720);FormBorderStyle=FormBorderStyle.FixedSingle;MaximizeBox=false;StartPosition=FormStartPosition.CenterScreen;
-  AutoScaleMode=AutoScaleMode.Dpi; HandleCreated+=(o,e)=>Native.DarkTitle(Handle);
+  testMode=test;Text="Skydive Reader   /   xQc Edition";BackColor=BG;ForeColor=TEXT;Font=new Font("Segoe UI",10);ClientSize=new Size(1000,720);FormBorderStyle=FormBorderStyle.FixedSingle;MaximizeBox=false;StartPosition=FormStartPosition.CenterScreen;
+  AutoScaleMode=AutoScaleMode.Dpi;AutoScroll=true;
+  Icon=Icon.ExtractAssociatedIcon(Application.ExecutablePath); HandleCreated+=(o,e)=>Native.DarkTitle(Handle);
+  p.MovingReplies=true;
   if(!test)try{if(File.Exists(Config))p=Profile.Load(Config);}catch{}
   if(p.Target==null)p.Target=new TargetRegion();
+  if(!p.Target.Defined&&p.Display=="")p.MovingReplies=true;
   ocr=OcrEngine.TryCreateFromLanguage(new Windows.Globalization.Language("en-US"));
   if(ocr==null)throw new Exception("Install the Windows English OCR language pack.");
   Build();ApplyProfile();Wire();
   if(!test){
-   notify=new NotifyIcon{Icon=SystemIcons.Application,Text="Klýz • Skydive Reader",Visible=true};
+   notify=new NotifyIcon{Icon=Icon,Text="Skydive Reader • xQc Edition",Visible=true};
    var menu=new ContextMenuStrip();menu.Items.Add("Show reader",null,(o,e)=>ShowReader());menu.Items.Add("Start / pause",null,(o,e)=>Toggle());menu.Items.Add("Stop",null,(o,e)=>StopAll("Stopped"));menu.Items.Add("Skip speech",null,(o,e)=>speech.Skip());menu.Items.Add("Exit",null,(o,e)=>Close());notify.ContextMenuStrip=menu;notify.DoubleClick+=(o,e)=>ShowReader();
    Shown+=(o,e)=>{RegisterKeys();commands=new CommandServer(Dispatch);commands.Start();};
    Resize+=(o,e)=>{if(WindowState==FormWindowState.Minimized&&p.Tray)Hide();};
@@ -61,49 +65,80 @@ class Reader : Form{
   return Add(parent,new Label{Text=text,ForeColor=color??TEXT,Font=new Font("Segoe UI",size,bold?FontStyle.Bold:FontStyle.Regular),AutoEllipsis=true,UseMnemonic=false},x,y,w,h);
  }
  Button B(Control parent,string text,int x,int y,int w,int h,Action action,bool primary=false){
-  var b=Add(parent,new Button{Text=text,UseMnemonic=false,FlatStyle=FlatStyle.Flat,BackColor=primary?MINT:FIELD,ForeColor=primary?BG:TEXT,Font=new Font("Segoe UI Semibold",10),Cursor=Cursors.Hand},x,y,w,h);b.FlatAppearance.BorderSize=0;b.FlatAppearance.MouseOverBackColor=primary?Color.FromArgb(130,255,231):Color.FromArgb(41,56,81);
+  var b=Add(parent,new Button{Text=text,UseMnemonic=false,FlatStyle=FlatStyle.Flat,BackColor=primary?MINT:FIELD,ForeColor=primary?BG:TEXT,Font=new Font("Segoe UI Semibold",10),Cursor=Cursors.Hand},x,y,w,h);b.FlatAppearance.BorderSize=0;b.FlatAppearance.MouseOverBackColor=primary?Color.FromArgb(210,255,144):Color.FromArgb(41,56,81);
   b.Click+=(o,e)=>Try(action);return b;
  }
  TextBox TB(Control parent,int x,int y,int w,int h,bool multi,bool read=false){
   return Add(parent,new TextBox{BackColor=FIELD,ForeColor=TEXT,BorderStyle=BorderStyle.FixedSingle,Multiline=multi,ReadOnly=read,ScrollBars=multi?ScrollBars.Vertical:ScrollBars.None,WordWrap=true},x,y,w,h);
  }
  ComboBox Combo(Control parent,int x,int y,int w){
-  var combo=Add(parent,new ComboBox{DropDownStyle=ComboBoxStyle.DropDownList,BackColor=FIELD,ForeColor=TEXT,FlatStyle=FlatStyle.Flat,DropDownHeight=320,DrawMode=DrawMode.OwnerDrawFixed,ItemHeight=26},x,y,w,32);
-  combo.DrawItem+=(sender,e)=>{if(e.Index<0)return;bool sel=(e.State&DrawItemState.Selected)!=0;using(var b=new SolidBrush(sel?Color.FromArgb(41,70,85):FIELD))e.Graphics.FillRectangle(b,e.Bounds);TextRenderer.DrawText(e.Graphics,combo.Items[e.Index].ToString(),combo.Font,e.Bounds,TEXT,TextFormatFlags.Left|TextFormatFlags.VerticalCenter|TextFormatFlags.EndEllipsis);};return combo;
+  var combo=Add(parent,new ReaderCombo{DropDownStyle=ComboBoxStyle.DropDownList,BackColor=FIELD,ForeColor=TEXT,FlatStyle=FlatStyle.Flat,DropDownHeight=320,DrawMode=DrawMode.OwnerDrawFixed,ItemHeight=26},x,y,w,32);
+  combo.DrawItem+=(sender,e)=>{if(e.Index<0)return;bool sel=(e.State&DrawItemState.Selected)!=0;using(var b=new SolidBrush(sel?Color.FromArgb(41,70,85):FIELD))e.Graphics.FillRectangle(b,e.Bounds);TextRenderer.DrawText(e.Graphics,combo.Items[e.Index].ToString(),combo.Font,new Rectangle(e.Bounds.X+6,e.Bounds.Y,e.Bounds.Width-6,e.Bounds.Height),TEXT,TextFormatFlags.Left|TextFormatFlags.VerticalCenter|TextFormatFlags.EndEllipsis);};return combo;
  }
- CheckBox Check(Control parent,string text,int x,int y,int w){return Add(parent,new CheckBox{Text=text,ForeColor=TEXT,BackColor=parent.BackColor},x,y,w,28);}
+ CheckBox Check(Control parent,string text,int x,int y,int w){return Add(parent,new CheckBox{Text=text,UseMnemonic=false,ForeColor=TEXT,BackColor=parent.BackColor},x,y,w,28);}
  NumericUpDown Num(Control parent,int min,int max,int step,int x,int y,int w){return Add(parent,new NumericUpDown{Minimum=min,Maximum=max,Increment=step,BackColor=FIELD,ForeColor=TEXT,BorderStyle=BorderStyle.FixedSingle},x,y,w,28);}
  Panel P(Control parent,int x,int y,int w,int h,Color color){return Add(parent,new Panel{BackColor=color},x,y,w,h);}
  void Try(Action action){try{action();}catch(Exception e){StopAll(e.Message);}}
  void Build(){
   var nav=P(this,0,0,204,720,CARD);
-  L(nav,"Klýz",22,19,150,42,MINT,28,true);L(nav,"SKYDIVE READER",24,68,175,24,SUB,10,true);
-  L(nav,"INTEN™",24,96,150,24,PURPLE,10,true);
+  var logo=P(nav,20,27,34,36,CARD);
+  logo.Paint+=(s,e)=>{
+   int[] bars={10,22,34,19,11};
+   using(var pen=new Pen(MINT,3.5f)){
+    pen.StartCap=pen.EndCap=LineCap.Round;e.Graphics.SmoothingMode=SmoothingMode.AntiAlias;
+    for(int i=0;i<5;i++)e.Graphics.DrawLine(pen,3+i*7,18-bars[i]/2,3+i*7,18+bars[i]/2);
+   }
+  };
+  L(nav,"Skydive",60,22,140,42,TEXT,21,true);
+  L(nav,"READER    /    xQc EDITION",20,75,181,22,MINT,9,true);
   content=P(this,204,0,796,720,BG);
   readerPanel=P(content,0,0,796,720,BG);voicePanel=P(content,0,0,796,720,BG);settingsPanel=P(content,0,0,796,720,BG);pronouncePanel=P(content,0,0,796,720,BG);
-  tabs[readerPanel]=B(nav,"Reader",18,158,168,43,()=>ShowPanel(readerPanel),true);
-  tabs[voicePanel]=B(nav,"Voice studio",18,208,168,43,()=>ShowPanel(voicePanel));tabs[pronouncePanel]=B(nav,"Pronunciation",18,258,168,43,()=>ShowPanel(pronouncePanel));tabs[settingsPanel]=B(nav,"Profiles & control",18,308,168,43,()=>ShowPanel(settingsPanel));
-  L(nav,"STATE",22,407,160,23,SUB,9,true);voiceStatus=L(nav,"Ready",22,438,160,66,MINT,12,true);queue=L(nav,"0 in queue",22,507,160,28,SUB);
-  B(nav,"Stop all   F9",18,565,168,44,()=>StopAll("Emergency stop")).ForeColor=RED;
-  L(nav,"Ctrl + Alt + F8   Toggle\nCtrl + Alt + F9   Stop\nCtrl + Alt + F10 Skip\nCtrl + Alt + F11 Repeat",18,620,182,85,SUB,9);
-  // Reader
-  L(readerPanel,"Reader",24,22,400,40,TEXT,25,true);status=L(readerPanel,"Idle",24,66,748,52,MINT,11,true);
-  var cap=P(readerPanel,24,125,748,126,CARD);L(cap,"CAPTURE TARGET",16,12,430,24,SUB,10,true);
-  region=L(cap,"No reply area selected",16,42,514,26,TEXT,11,true);
-  trackStatus=L(cap,"Select the lines that Skydive writes.",16,73,514,44,SUB,9);
-  B(cap,"Select area",558,14,174,40,SelectArea,true);B(cap,"Pick window",558,62,174,40,PickWindow);
-  L(readerPanel,"LIVE OCR",24,269,400,24,SUB,10,true);
-  preview=TB(readerPanel,24,300,748,154,true,true);
-  L(readerPanel,"SPOKEN SESSION",24,468,400,24,SUB,10,true);
-  transcript=TB(readerPanel,24,498,748,102,true,true);
-  B(readerPanel,"Clear",570,461,98,30,()=>{history.Clear();transcript.Clear();});B(readerPanel,"Copy",674,461,98,30,()=>{if(transcript.TextLength>0)Clipboard.SetText(transcript.Text);});
-  previewBtn=B(readerPanel,"Silent preview",24,619,138,45,()=>BeginCapture(1));
-  start=B(readerPanel,"Start reading",169,619,150,45,()=>BeginCapture(2),true);
-  pause=B(readerPanel,"Pause / resume",326,619,141,45,Toggle);
-  skip=B(readerPanel,"Skip",474,619,85,45,()=>speech.Skip());
-  repeat=B(readerPanel,"Repeat",566,619,93,45,Repeat);
-  stop=B(readerPanel,"Stop",666,619,106,45,()=>StopAll("Stopped"));stop.ForeColor=RED;
-  L(readerPanel,"Capture is visible-screen only. A covered or hidden tracked window waits.",24,680,748,25,SUB,9);
+  tabs[readerPanel]=B(nav,"Live reader",18,131,168,43,()=>ShowPanel(readerPanel),true);
+  tabs[voicePanel]=B(nav,"Voice studio",18,181,168,43,()=>ShowPanel(voicePanel));
+  tabs[pronouncePanel]=B(nav,"Pronunciation",18,231,168,43,()=>ShowPanel(pronouncePanel));
+  tabs[settingsPanel]=B(nav,"Profiles & control",18,281,168,43,()=>ShowPanel(settingsPanel));
+  L(nav,"VOICE",20,364,160,22,SUB,9,true);
+  voiceName=L(nav,"",20,389,170,47,TEXT,10,true);
+  voiceStatus=L(nav,"Ready",20,443,166,43,MINT,12,true);
+  queue=L(nav,"0 in queue",20,487,164,26,SUB);
+  var kill=B(nav,"Stop all",18,555,168,44,()=>StopAll("Stopped"));
+  kill.ForeColor=RED;kill.BackColor=Color.FromArgb(53,31,41);
+  L(nav,"Ctrl + Alt + F8      Toggle\nCtrl + Alt + F9      Stop\nCtrl + Alt + F10    Skip\nCtrl + Alt + F11    Repeat",18,615,182,90,SUB,9);
+  L(readerPanel,"Live reader",24,17,310,46,TEXT,24,true);
+  autoMode=B(readerPanel,"Follow replies",448,22,157,38,()=>SwitchCapture(true));
+  manualMode=B(readerPanel,"Manual area",611,22,161,38,()=>SwitchCapture(false));
+  status=L(readerPanel,"",26,74,744,45,MINT,11,true);
+  autoCard=P(readerPanel,24,123,748,132,CARD);
+  L(autoCard,"DISPLAY",16,12,275,21,SUB,9,true);
+  display=Combo(autoCard,16,39,278);
+  colorLabel=L(autoCard,"",312,12,190,21,SUB,9,true);
+  swatch=Step(autoCard,"Sample color",302,28,203,SampleColor);
+  copySetup=Step(autoCard,"Copy setup",8,77,155,CopySetup);copySetup.Height=52;
+  setupHelp=L(autoCard,"",170,94,347,31,SUB,9);
+  standard=B(autoCard,"Use standard purple",522,88,210,32,()=>AssignColor(Follow.Purple));
+  manualCard=P(readerPanel,24,123,748,132,CARD);
+  L(manualCard,"CAPTURE TARGET",16,14,430,24,SUB,9,true);
+  region=L(manualCard,"No reply area selected",16,43,270,26,TEXT,11,true);
+  trackStatus=L(manualCard,"",16,82,480,48,SUB,9);
+  areaStep=Step(manualCard,"Select area",296,29,209,SelectArea);
+  B(manualCard,"Pick window",522,88,210,32,PickWindow);
+  liveLabel=L(readerPanel,"REPLY PREVIEW",24,277,420,24,SUB,9,true);
+  B(readerPanel,"Test voice",646,267,126,30,TestVoice);
+  preview=TB(readerPanel,24,305,748,143,true,true);
+  preview.Font=new Font("Segoe UI",13);
+  L(readerPanel,"SPOKEN THIS SESSION",24,471,400,24,SUB,9,true);
+  transcript=TB(readerPanel,24,500,748,100,true,true);
+  B(readerPanel,"Clear",570,460,98,30,()=>{history.Clear();transcript.Clear();});
+  B(readerPanel,"Copy",674,460,98,30,()=>{if(transcript.TextLength>0)Clipboard.SetText(transcript.Text);});
+  start=Step(autoCard,"Start reading",511,28,229,()=>BeginCapture(2));
+  start.PlayIcon=true;
+  playLabel=L(autoCard,"02   /   PLAYBACK",522,12,205,21,SUB,9,true);
+  previewBtn=B(readerPanel,"Silent preview",24,619,165,45,()=>BeginCapture(1));
+  pause=B(readerPanel,"Pause",197,619,147,45,Toggle);
+  skip=B(readerPanel,"Skip",352,619,122,45,()=>speech.Skip());
+  repeat=B(readerPanel,"Repeat",482,619,126,45,Repeat);
+  stop=B(readerPanel,"Stop",616,619,156,45,()=>StopAll("Stopped"));stop.ForeColor=RED;
+  privacy=L(readerPanel,"",24,680,748,30,SUB,9);
   // Voice studio
   L(voicePanel,"Voice studio",24,22,400,43,TEXT,25,true);
   L(voicePanel,"Voice",24,88,200,24,SUB,10,true);voices=Combo(voicePanel,24,118,580);
@@ -117,7 +152,7 @@ class Reader : Form{
   L(knobs,"Pitch (Hz)",260,12,220,24,SUB,10,true);pitch=Num(knobs,-60,60,5,260,48,214);
   L(knobs,"Volume (%)",504,12,220,24,SUB,10,true);volume=Num(knobs,0,150,5,504,48,214);
   L(voicePanel,"Audition text",24,461,230,24,SUB,10,true);
-  testText=TB(voicePanel,24,492,748,78,true);testText.Text="Hey Deffy. Klýz is online. Let's build something extraordinary. PYAH!";
+  testText=TB(voicePanel,24,492,748,78,true);testText.Text="Chat, can you hear me? Okay, one more game. For real this time.";
   B(voicePanel,"Test voice",24,585,178,45,TestVoice,true);B(voicePanel,"Stop audio",212,585,164,45,()=>StopAll("Stopped"));
   offlineStatus=L(voicePanel,"",24,646,748,50,SUB,10);
   // Pronunciation
@@ -145,7 +180,7 @@ class Reader : Form{
   L(settingsPanel,"Stream Deck: use the supplied .cmd shortcuts in the StreamDeck folder. OBS: use obs-caption.txt as a Text (GDI+) file source after enabling captions.",24,641,748,65,SUB,10);
   ShowPanel(readerPanel);
  }
- void ShowPanel(Panel panel){foreach(Control c in content.Controls)c.Visible=c==panel;panel.BringToFront();foreach(var tab in tabs){bool selected=tab.Key==panel;tab.Value.BackColor=selected?MINT:FIELD;tab.Value.ForeColor=selected?BG:TEXT;tab.Value.FlatAppearance.MouseOverBackColor=selected?Color.FromArgb(130,255,231):Color.FromArgb(41,56,81);}}
+ void ShowPanel(Panel panel){foreach(Control c in content.Controls)c.Visible=c==panel;panel.BringToFront();foreach(var tab in tabs){bool selected=tab.Key==panel;tab.Value.BackColor=selected?MINT:FIELD;tab.Value.ForeColor=selected?BG:TEXT;tab.Value.FlatAppearance.MouseOverBackColor=selected?Color.FromArgb(210,255,144):Color.FromArgb(41,56,81);}}
  void SetStatus(string message){status.Text=message;}
  void UI(Action a){if(closing||IsDisposed)return;try{if(InvokeRequired)BeginInvoke(a);else a();}catch(InvalidOperationException){}}
  void Wire(){
@@ -153,6 +188,7 @@ class Reader : Form{
   speech.Error=message=>UI(()=>StopAll("Audio: "+message));
   speech.Caption=text=>{int e=epoch;UI(()=>{if(e==epoch)UpdateCaption(text);});};
   clock.Tick+=Tick;
+  WireFollow();
   voices.SelectedIndexChanged+=(o,e)=>{if(!loading){StopAll("Voice changed");Sync();UpdateProvider();}};
   devices.SelectedIndexChanged+=(o,e)=>{if(!loading){StopAll("Audio output changed");Sync();}};
   foreach(var c in new[]{follow,include,guard,cleanup,captions,tray,top})c.CheckedChanged+=(o,e)=>{if(!loading){Sync();UpdateTarget();}};
@@ -161,11 +197,11 @@ class Reader : Form{
  }
  void ApplyProfile(){
   loading=true;try{
-   LoadVoices();LoadDevices();LoadProfiles();
+   LoadVoices();LoadDevices();LoadProfiles();LoadDisplays();
    speed.Value=Math.Max(speed.Minimum,Math.Min(speed.Maximum,p.Speed));pitch.Value=Math.Max(pitch.Minimum,Math.Min(pitch.Maximum,p.Pitch));volume.Value=Math.Max(volume.Minimum,Math.Min(volume.Maximum,p.Volume));settle.Value=Math.Max(settle.Minimum,Math.Min(settle.Maximum,p.Settle));interval.Value=Math.Max(interval.Minimum,Math.Min(interval.Maximum,p.Interval));
    follow.Checked=p.Target.Track;include.Checked=p.IncludeVisible;guard.Checked=p.Guard;cleanup.Checked=p.Cleanup;captions.Checked=p.Captions;tray.Checked=p.Tray;top.Checked=p.TopMost;pronunciation.Text=p.Pronunciations;profileName.Text=p.Name;
   }finally{loading=false;}
-  Sync();UpdateProvider();UpdateTarget();
+  Sync();UpdateProvider();UpdateTarget();CaptureHint();
  }
  void LoadVoices(){
   bool before=loading;loading=true;try{
@@ -173,10 +209,12 @@ class Reader : Form{
    foreach(string v in SpeechEngine.EdgeVoices)voices.Items.Add("Edge | "+v);
    if(SpeechEngine.KokoroReady)foreach(string v in SpeechEngine.KokoroVoices)voices.Items.Add("Kokoro | "+v);
    foreach(var v in SpeechSynthesizer.AllVoices)voices.Items.Add(v.DisplayName);
-   if(voices.Items.Contains(selected))voices.SelectedItem=selected;else if(voices.Items.Contains(SpeechSynthesizer.DefaultVoice.DisplayName))voices.SelectedItem=SpeechSynthesizer.DefaultVoice.DisplayName;else if(voices.Items.Count>0)voices.SelectedIndex=0;
+   if(voices.Items.Contains(selected))voices.SelectedItem=selected;
+   else if(SpeechEngine.KokoroReady)voices.SelectedItem="Kokoro | af_heart";
+   else if(SpeechSynthesizer.DefaultVoice!=null)voices.SelectedItem=SpeechSynthesizer.DefaultVoice.DisplayName;
    offlineStatus.Text=SpeechEngine.KokoroReady?"Kokoro offline neural pack detected.":"Optional Kokoro neural pack: extract it into this app folder, then Refresh.";
   }finally{loading=before;}
-  if(!loading){Sync();UpdateProvider();}
+  if(!loading){StopAll("Refreshed voices");Sync();UpdateProvider();}
  }
  void LoadDevices(){
   bool before=loading;loading=true;try{
@@ -191,21 +229,24 @@ class Reader : Form{
   bool edge=p.Voice.StartsWith("Edge | "),kokoro=p.Voice.StartsWith("Kokoro | ");
   provider.Text=edge?"ONLINE NEURAL • Spoken text is sent to Microsoft's speech service.":kokoro?"OFFLINE NEURAL • Kokoro synthesis runs locally.":"OFFLINE • Windows speech. Text stays on your PC.";
   provider.ForeColor=edge?PURPLE:MINT;pitch.Enabled=edge;
+  voiceName.Text=(edge?"Edge  •  ":kokoro?"Kokoro  •  ": "Local  •  ")+(edge||kokoro?p.Voice.Substring(p.Voice.IndexOf('|')+1).Trim().Replace("en-US-SteffanNeural","Steffan (US)"):p.Voice);
+  voiceName.ForeColor=edge?PURPLE:TEXT;
+  UpdatePrivacy();
  }
  void Sync(){
   if(loading)return;p.Voice=voices.Text;
   var dev=devices.SelectedItem as AudioDevice;if(dev!=null){p.Device=dev.Name;p.DeviceId=dev.Id;}
   p.Speed=(int)speed.Value;p.Pitch=(int)pitch.Value;p.Volume=(int)volume.Value;p.Settle=(int)settle.Value;p.Interval=(int)interval.Value;p.IncludeVisible=include.Checked;p.Guard=guard.Checked;p.Cleanup=cleanup.Checked;p.Tray=tray.Checked;p.TopMost=top.Checked;p.Pronunciations=pronunciation.Text;
   if(p.Captions&&!captions.Checked)ClearCaption();p.Captions=captions.Checked;if(p.Captions&&!File.Exists(CaptionFile)){try{File.WriteAllText(CaptionFile,"",new UTF8Encoding(false));captionWritten=true;}catch{}}
-  if(!follow.Checked&&p.Target.Track){Rectangle r;string dummy;if(p.Target.Resolve(out r,out dummy,false)){p.Target.X=r.X;p.Target.Y=r.Y;p.Target.Width=r.Width;p.Target.Height=r.Height;}p.Target.Track=false;}
-  if(follow.Checked&&!p.Target.Track){var r=p.Target.Fixed;var h=Native.At(new Point(r.Left+r.Width/2,r.Top+r.Height/2));if(p.Target.Defined&&h!=Handle)p.Target.Bind(r,h);if(!p.Target.Track){loading=true;follow.Checked=false;loading=false;}}
-  clock.Interval=p.Interval;TopMost=p.TopMost;
+  if(!p.MovingReplies&&!follow.Checked&&p.Target.Track){Rectangle r;string dummy;if(p.Target.Resolve(out r,out dummy,false)){p.Target.X=r.X;p.Target.Y=r.Y;p.Target.Width=r.Width;p.Target.Height=r.Height;}p.Target.Track=false;}
+  if(!p.MovingReplies&&follow.Checked&&!p.Target.Track){var r=p.Target.Fixed;var h=Native.At(new Point(r.Left+r.Width/2,r.Top+r.Height/2));if(p.Target.Defined&&h!=Handle)p.Target.Bind(r,h);if(!p.Target.Track){loading=true;follow.Checked=false;loading=false;}}
+  clock.Interval=p.MovingReplies?Math.Max(350,p.Interval):p.Interval;TopMost=p.TopMost;
  }
  void UpdateTarget(){
   var t=p.Target;
   region.Text=t.Defined?t.Width+" × "+t.Height+" px  •  "+(t.Track?"Window-relative":"Fixed rectangle"):"No reply area selected";
   trackStatus.Text=t.Track?"Following "+t.Title+" ["+t.Process+"]":t.Defined?"Position "+t.X+", "+t.Y+" • capture does not follow a window.":"Draw a box around the assistant's reply only.";
-  start.Enabled=previewBtn.Enabled=t.Defined;
+  UpdateCaptureControls();
  }
  void SelectArea(){
   StopAll("Selecting area");Hide();Rectangle r=Rectangle.Empty;
@@ -228,14 +269,17 @@ class Reader : Form{
   }
  }
  void BeginCapture(int next){
-  Sync();if(!p.Target.Defined){SetStatus("Select a reply area first");return;}
-  speech.Stop();ClearCaption();epoch++;mode=next;tracker.Reset(next==2&&p.IncludeVisible);blocked=false;clock.Start();SetStatus(next==1?"Silent OCR preview • no speech transmission":"Reading • waiting for stable reply text");
+  Sync();if(next==2&&voices.SelectedIndex<0){SetStatus("Choose a voice in Voice studio.");return;}
+  if(p.MovingReplies&&SelectedScreen()==null){SetStatus("Choose a connected display to follow.");return;}
+  if(next==2&&p.MovingReplies&&!p.HasColor()){CaptureHint();return;}
+  if(!p.MovingReplies&&!p.Target.Defined){SetStatus("Select a reply area first");return;}
+  speech.Stop();ClearCaption();ResetPreview();epoch++;mode=next;UpdateCaptureControls();tracker.Reset(next==2&&p.IncludeVisible,p.MovingReplies);blocked=false;clock.Start();SetStatus(next==1?"Silent OCR preview • no speech transmission":"Reading • waiting for stable reply text");
  }
- void Toggle(){if(mode==2){mode=3;epoch++;clock.Stop();speech.Stop();ClearCaption();SetStatus("Paused • press toggle to resume");}else if(mode==3){BeginCapture(2);tracker.Reset(false);}else BeginCapture(2);}
+ void Toggle(){if(mode==2){mode=3;UpdateCaptureControls();epoch++;clock.Stop();speech.Stop();ClearCaption();SetStatus("Paused • press toggle to resume");}else if(mode==3){BeginCapture(2);tracker.Reset(false,p.MovingReplies);}else BeginCapture(2);}
  void StopAll(string msg){
-  epoch++;mode=0;clock.Stop();speech.Stop();ClearCaption();SetStatus(msg);voiceStatus.Text="Ready";queue.Text="0 in queue";
+  epoch++;mode=0;UpdateCaptureControls();clock.Stop();speech.Stop();ClearCaption();SetStatus(msg);voiceStatus.Text="Ready";queue.Text="0 in queue";
  }
- void TestVoice(){Sync();StopAll("Auditioning selected voice");speech.Enqueue(testText.Text,p);}
+ void TestVoice(){Sync();StopAll("Voice test   /   Choose Start reading when ready.");if(voices.SelectedIndex<0){SetStatus("Choose a voice in Voice studio.");return;}speech.Enqueue(testText.Text,p);}
  void Repeat(){Sync();string s=speech.Last;if(s!="")speech.Enqueue(s,p);else SetStatus("No spoken phrase to repeat yet.");}
  void UpdateCaption(string text){
   activeCaption=text;
@@ -248,6 +292,7 @@ class Reader : Form{
   if(busy||mode==0||mode==3)return;
   busy=true;int token=epoch;
   try{
+   if(p.MovingReplies){await FollowTick(token);return;}
    Rectangle r;string why;
    if(!p.Target.Resolve(out r,out why,p.Guard)){
     if(!blocked){blocked=true;tracker.Suspend();speech.Stop();ClearCaption();}
@@ -264,7 +309,7 @@ class Reader : Form{
    if(t!=lastPreview){lastPreview=t;preview.Text=t;}
    SetStatus(mode==1?"Silent preview • no speech transmission":t==""?"Waiting for text":"Reading • "+(p.Target.Track?"window tracked":"fixed area"));
    if(mode==2){string novel=tracker.Feed(t,DateTime.UtcNow,p.Settle);if(novel!=""){Sync();speech.Enqueue(novel,p);}}
-  }catch(Exception e){if(token==epoch)StopAll("OCR: "+e.Message);}
+  }catch(Exception e){if(token==epoch)StopAll("Capture: "+e.Message);}
   finally{busy=false;}
  }
  async Task<string> Scan(Bitmap bitmap){
@@ -280,7 +325,7 @@ class Reader : Form{
   Sync();string name=profileName.Text.Trim();if(name==""||name.IndexOfAny(Path.GetInvalidFileNameChars())>=0||name=="."||name=="..")throw new Exception("Enter a valid profile name.");
   p.Name=name;Directory.CreateDirectory(ProfileDir);p.Save(Path.Combine(ProfileDir,name+".xml"));SaveSettings();LoadProfiles();SetStatus("Profile saved: "+name);
  }
- void LoadProfile(){if(profiles.SelectedItem==null)return;StopAll("Loading profile");p=Profile.Load(Path.Combine(ProfileDir,profiles.Text+".xml"));ApplyProfile();SaveSettings();SetStatus("Loaded profile: "+p.Name);}
+ void LoadProfile(){if(profiles.SelectedItem==null)return;StopAll("Loading profile");ResetPreview();p=Profile.Load(Path.Combine(ProfileDir,profiles.Text+".xml"));ApplyProfile();SaveSettings();SetStatus("Loaded profile: "+p.Name);}
  void RegisterKeys(){
   var keys=new[]{Keys.F8,Keys.F9,Keys.F10,Keys.F11};for(int i=0;i<keys.Length;i++)if(Native.RegisterHotKey(Handle,i+1,0x4003,(int)keys[i]))registered.Add(i+1);
   hotkeyInfo.Text=registered.Count==4?"Global hotkeys registered. Ctrl+Alt+F8 / F9 / F10 / F11.":"Registered "+registered.Count+"/4 global hotkeys. Conflicting keys remain available in the UI.";
@@ -293,27 +338,57 @@ class Reader : Form{
    Native.SetProcessDpiAwarenessContext(-4);Application.EnableVisualStyles();
    if(args.Length>0&&args[0]=="--command"){if(args.Length==2)CommandServer.Send(args[1]);return;}
    if(args.Length>0&&args[0]=="--self-test"){SelfTest();return;}
-   if(args.Length>0&&args[0]=="--edge-test"){VoiceTest("Edge | en-US-AriaNeural","edge-test.txt");return;}
+   if(args.Length>0&&args[0]=="--edge-test"){VoiceTest(new Profile().Voice,"edge-test.txt");return;}
    if(args.Length>0&&args[0]=="--kokoro-test"){try{VoiceTest("Kokoro | af_heart","kokoro-test.txt");VoiceTest("Kokoro | am_michael","kokoro-test2.txt");}finally{KokoroWorker.Close();}return;}
-   bool created;using(var mutex=new Mutex(true,"Local\\KlyzReaderINTEN-"+WindowsIdentity.GetCurrent().User.Value,out created)){if(!created){CommandServer.Send("show");return;}Application.Run(new Reader());}
-  }catch(Exception e){if(args.Length>0)File.WriteAllText(Path.Combine(Root,"test-error.txt"),e.ToString());else MessageBox.Show(e.Message);}
+   bool created;using(var mutex=new Mutex(true,"Local\\SkydiveReader-"+WindowsIdentity.GetCurrent().User.Value,out created)){if(!created){CommandServer.Send("show");return;}Application.Run(new Reader());}
+  }catch(Exception e){if(args.Length>0){Environment.ExitCode=1;File.WriteAllText(Path.Combine(Root,"test-error.txt"),e.ToString());}else MessageBox.Show(e.Message);}
  }
- static void VoiceTest(string voice,string file){var p=new Profile{Voice=voice};byte[] wav=SpeechEngine.Generate("Hey Deffy. Neural voice test. PYAH!",p,CancellationToken.None);byte[] pcm;uint rate;ushort ch;int ms=WaveAudio.Parse(wav,out pcm,out rate,out ch);File.WriteAllText(Path.Combine(Root,file),voice+" | "+ms+" ms | "+rate+" Hz | "+ch+" channels");}
+ static void VoiceTest(string voice,string file){var p=new Profile{Voice=voice};byte[] wav=SpeechEngine.Generate("Chat, can you hear me? Neural voice test.",p,CancellationToken.None);byte[] pcm;uint rate;ushort ch;int ms=WaveAudio.Parse(wav,out pcm,out rate,out ch);File.WriteAllText(Path.Combine(Root,file),voice+" | "+ms+" ms | "+rate+" Hz | "+ch+" channels");}
  static void SelfTest(){
   var log=new List<string>();Action<bool,string> check=(ok,name)=>{log.Add((ok?"PASS ":"FAIL ")+name);if(!ok)throw new Exception(name);};
   using(var f=new Reader(true)){
    f.Show();Application.DoEvents();using(var b=new Bitmap(620,80)){using(var g=Graphics.FromImage(b)){g.Clear(Color.Black);g.DrawString("Skydive ready",new Font("Segoe UI",26),Brushes.White,8,8);}var s=Task.Run(()=>f.Scan(b)).GetAwaiter().GetResult();check(s.Contains("Skydive ready"),"Windows OCR");}
+   check(f.p.Voice=="Edge | en-US-SteffanNeural"&&f.p.Speed==34&&f.p.Pitch==5,"Edge defaults");
+   check(f.swatch.Lit&&!f.start.Enabled,"First launch prompts for sample");
+   f.Toggle();check(f.mode==0,"Shortcut respects color setup");
+   check(!Profile.ValidColor(255,255,255)&&!new Profile{ReplyColor=0,ColorConfirmed=true}.HasColor(),"Reject invalid colors");
+   check(new Profile{ReplyColor=0x5511aa}.HasColor(),"Legacy custom color");
+   f.AssignColor(Follow.Purple);
+   var saved=Path.GetTempFileName();
+   try{f.p.Save(saved);f.p=Profile.Load(saved);f.ApplyProfile();}finally{File.Delete(saved);}
+   check(f.start.Lit&&!f.swatch.Lit&&f.start.Enabled,"Standard shade stays confirmed after reload");
+   using(var ready=new Bitmap(f.Width,f.Height)){f.DrawToBitmap(ready,new Rectangle(Point.Empty,ready.Size));ready.Save(Path.Combine(Root,"ready-preview.png"));}
+   f.BeginCapture(2);check(!f.start.Lit&&f.pause.Enabled,"Reading controls");
+   f.Toggle();check(f.start.Lit&&f.mode==3,"Resume prompt");
+   f.StopAll("Stopped");f.SwitchCapture(false);
+   check(f.areaStep.Lit&&!f.start.Enabled,"Manual setup");
+   f.p=new Profile{MovingReplies=true};f.ApplyProfile();
+   RunFollowTests(f,check);
    var t=new TargetRegion{RelX=.2,RelY=.25,RelWidth=.5,RelHeight=.25};check(t.Relative(new Rectangle(-200,100,800,400))==new Rectangle(-40,200,400,100),"Window movement and resize math");using(var target=new Form{Text="Synthetic reply window",StartPosition=FormStartPosition.Manual,Bounds=new Rectangle(70,70,400,240)}){target.Show();Application.DoEvents();var b=Native.Bounds(target.Handle);var r=new Rectangle(b.Left+40,b.Top+60,200,80);t.Bind(r,target.Handle);target.Location=new Point(110,130);Application.DoEvents();Rectangle moved;string why;check(t.Track&&t.Resolve(out moved,out why,false)&&moved.X==r.X+40&&moved.Y==r.Y+60,"Tracked live window move");target.Close();}
    check(ReplyTracker.Novel("one two three","two three four")=="four","Scrolling overlap");check(ReplyTracker.Novel("hello there","hello there again")=="again","Growing reply");check(ReplyTracker.Novel("The quick brown fox jumped","The quick brown fox jumps")=="" ,"OCR correction");
    var tracker=new ReplyTracker();var now=DateTime.UtcNow;tracker.Reset(true);check(tracker.Feed("hello",now,800)==""&&tracker.Feed("hello",now.AddMilliseconds(900),800)=="hello"&&tracker.Feed("hello",now.AddSeconds(2),800)=="","Stable text once");
-   tracker.Reset(true);tracker.Feed("Hello there.",now,800);check(tracker.Feed("Hello there. More",now.AddMilliseconds(300),800)=="Hello there."&&tracker.Feed("Hello there. More",now.AddMilliseconds(1200),800)=="More","Progressive sentence boundary");check(SpeechText.Prepare("Klýz and MYTHÆON",new Profile()).Contains("Kleez")&&SpeechText.Prepare("Klýz and MYTHÆON",new Profile()).Contains("Mith ay on"),"Pronunciation");
+   tracker.Reset(true);tracker.Feed("Hello there.",now,800);check(tracker.Feed("Hello there. More",now.AddMilliseconds(300),800)=="Hello there."&&tracker.Feed("Hello there. More",now.AddMilliseconds(1200),800)=="More","Progressive sentence boundary");check(SpeechText.Prepare("xQc and OBS",new Profile()).Contains("Eks cue see")&&SpeechText.Prepare("xQc and OBS",new Profile()).Contains("Oh bee ess"),"Pronunciation");
    var p=new Profile{Voice=SpeechSynthesizer.DefaultVoice.DisplayName,Speed=5,Name="Test"};var file=Path.Combine(Root,"profile-test.xml");p.Save(file);var loaded=Profile.Load(file);File.Delete(file);check(loaded.Speed==5&&loaded.Name=="Test","Profile serialization");
    using(var received=new ManualResetEvent(false))using(var server=new CommandServer(cmd=>{if(cmd=="repeat")received.Set();})){server.Start();CommandServer.Send("repeat");check(received.WaitOne(2000),"Stream Deck local command channel: "+server.LastError+" client: "+CommandServer.SendError);} var wav=SpeechEngine.Generate("Local voice test",p,CancellationToken.None);byte[] pcm;uint rate;ushort ch;check(WaveAudio.Parse(wav,out pcm,out rate,out ch)>0,"Local PCM speech");
    foreach(var d in WaveAudio.Devices())log.Add("DEVICE "+d.Id+" "+d.Name);try{WaveAudio.Play(wav,uint.MaxValue,0,CancellationToken.None);check(true,"Silent native playback on default device");var routed=WaveAudio.Devices().FirstOrDefault(x=>x.Name.StartsWith("CABLE-D Input"));if(routed!=null){WaveAudio.Play(wav,routed.Id,0,CancellationToken.None);check(true,"Silent playback on selected VB-CABLE D");}}catch(Exception e){log.Add("UNVERIFIED playback: "+e.Message);}
+   CheckOverlayCapture(f,check);
    using(var bmp=new Bitmap(f.Width,f.Height)){f.DrawToBitmap(bmp,new Rectangle(0,0,bmp.Width,bmp.Height));bmp.Save(Path.Combine(Root,"reader-preview.png"));f.ShowPanel(f.voicePanel);Application.DoEvents();f.DrawToBitmap(bmp,new Rectangle(0,0,bmp.Width,bmp.Height));bmp.Save(Path.Combine(Root,"voice-preview.png"));}
    check(true,"UI constructed");f.Hide();log.Add("Edge voices "+SpeechEngine.EdgeVoices.Length+" / Kokoro pack "+SpeechEngine.KokoroReady);
   }
   File.WriteAllLines(Path.Combine(Root,"self-test.txt"),log);
+ }
+}
+// Owner-drawn native combos can omit the text field during WM_PRINT.
+class ReaderCombo:ComboBox{
+ protected override void WndProc(ref Message m){
+  base.WndProc(ref m);
+  if((m.Msg==0x317||m.Msg==0x318)&&m.WParam!=IntPtr.Zero&&SelectedIndex>=0){
+   using(var g=Graphics.FromHdc(m.WParam)){
+    using(var brush=new SolidBrush(BackColor))g.FillRectangle(brush,ClientRectangle);
+    TextRenderer.DrawText(g,Text,Font,new Rectangle(7,0,Width-32,Height),ForeColor,TextFormatFlags.VerticalCenter|TextFormatFlags.EndEllipsis|TextFormatFlags.NoPrefix);
+    TextRenderer.DrawText(g,"▾",Font,new Rectangle(Width-23,0,23,Height),ForeColor,TextFormatFlags.VerticalCenter);
+   }
+  }
  }
 }
 class AreaPicker:Form{

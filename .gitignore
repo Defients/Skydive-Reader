@@ -1,3 +1,13 @@
 nul
 control/session.token
 dist/
+/settings.xml
+/profiles/
+/control/
+/obs-caption.txt
+/*-preview.png
+/*-test*.txt
+/test-error.txt
+/profile-test.xml
+__pycache__/
+*.pyc
