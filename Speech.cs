@@ -151,9 +151,10 @@ class SpeechEngine:IDisposable{
    string root=Path.Combine(Path.GetTempPath(),"Klyz-"+Guid.NewGuid().ToString("N"));string mp3=root+".mp3",wav=root+".wav";
    try{
     if(p.Voice.StartsWith("Edge | ")){
-     string python=File.Exists(@"C:\Python315\python.exe")?@"C:\Python315\python.exe":"python.exe";
+     string bundled=Path.Combine(Root,"offline","python.exe"),python=File.Exists(bundled)?bundled:File.Exists(@"C:\Python315\python.exe")?@"C:\Python315\python.exe":"python.exe";
      RunProcess(python,Quote(Path.Combine(Root,"edge_voice.py"))+" "+Quote(p.Voice.Substring(7))+" "+p.Speed.ToString("+0;-0;+0")+"% "+p.Pitch.ToString("+0;-0;+0")+"Hz "+Quote(mp3),text,token,35000);
-     RunProcess("ffmpeg.exe","-hide_banner -loglevel error -y -i "+Quote(mp3)+" -ac 1 -ar 24000 -c:a pcm_s16le "+Quote(wav),null,token,15000);
+     string ffmpeg=File.Exists(Path.Combine(Root,"ffmpeg","ffmpeg.exe"))?Path.Combine(Root,"ffmpeg","ffmpeg.exe"):"ffmpeg.exe";
+     RunProcess(ffmpeg,"-hide_banner -loglevel error -y -i "+Quote(mp3)+" -ac 1 -ar 24000 -c:a pcm_s16le "+Quote(wav),null,token,15000);
     }else{
      if(!KokoroReady)throw new Exception("Install the optional offline neural pack first.");
      KokoroWorker.Generate(text,p.Voice.Substring(9),p.Speed,wav,token);

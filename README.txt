@@ -17,13 +17,13 @@ QUICK START
 VOICE ENGINES
 - Windows: fully local; available on your current machine.
 - Edge: 44 English neural voices observed in the live service. Requires an
-  internet connection, Python 3.15 and FFmpeg (both detected on Deffy's PC).
+  internet connection. Python and FFmpeg are bundled (offline\python.exe and
+  ffmpeg\ffmpeg.exe), so nothing else needs to be installed.
   Ships edge-tts 7.4.2 and its dependencies. This is an unofficial client;
   Microsoft's service can change. Only spoken text is transmitted to it.
   Silent preview remains local. No API key needed.
-- Kokoro: optional offline pack, 28 English voices, CPU neural speech.
-  Extract KlyzReader-Kokoro.zip INTO the same main app folder, giving
-  Reader.exe alongside offline\python.exe. Refresh the voice list. A
+- Kokoro: 28 English voices, CPU neural speech, included in this portable
+  folder (offline\). Refresh the voice list. A
   persistent model process keeps subsequent phrases warm. Initial model load
   can take a few seconds. Pitch is unavailable for Kokoro and Windows.
   Stop interrupts synthesis/playback; a canceled worker will warm up again.
