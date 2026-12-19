@@ -33,6 +33,7 @@ New-Item -ItemType Directory -Path "$stage\ffmpeg" -Force | Out-Null
 foreach ($file in 'README.txt','edge_voice.py','kokoro_voice.py','StreamDeck','edge_runtime','offline') {
     Copy-Item -LiteralPath (Join-Path $PSScriptRoot $file) -Destination $stage -Recurse -Exclude '__pycache__','*.pyc','*.pyo'
 }
+Get-ChildItem -LiteralPath $stage -Recurse -Directory -Force -Filter '__pycache__' | Remove-Item -Recurse -Force
 Copy-Item -LiteralPath $ff -Destination "$stage\ffmpeg\ffmpeg.exe"
 foreach ($notice in 'LICENSE','README.txt') {
     Copy-Item -LiteralPath (Join-Path $vendor $notice) -Destination "$stage\ffmpeg"
